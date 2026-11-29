@@ -3468,6 +3468,83 @@ TargetBox:AddToggle("RemoveJack", {
 })
 local AutoBox = Tabs.Main:AddRightGroupbox('Auto','bot')
 local ReachBox = Tabs.Main:AddRightGroupbox('Reach','maximize')
+ReachBox:AddSlider("PromptReachMult", {
+	Text = "Prompt Reach Multiplier",
+	Min = 1,
+	Max = 3,
+	Default = 1.5,
+	Rounding = 1,
+	Compact = true,
+	Callback = function(Value)
+		if Toggles.PromptReach and Toggles.PromptReach.Value then
+			for _, v in pairs(workspace:GetDescendants()) do
+				if v:IsA("ProximityPrompt") then
+					local base = v:GetAttribute("Range_Old") or v:GetAttribute("Range") or v.MaxActivationDistance
+					if not v:GetAttribute("Range_Old") then
+						v:SetAttribute("Range_Old", base)
+					end
+					v.MaxActivationDistance = base * Value
+				end
+			end
+		end
+	end,
+})
+
+ReachBox:AddToggle("PromptReach", {
+	Text = "Prompt Reach",
+	Default = false,
+	Tooltip = "Tăng tầm ProximityPrompt",
+	Callback = function(Value)
+		local mult = (Options.PromptReachMult and Options.PromptReachMult.Value) or 1.5
+		for _, v in pairs(workspace:GetDescendants()) do
+			if v:IsA("ProximityPrompt") then
+				if not v:GetAttribute("Range_Old") then
+					v:SetAttribute("Range_Old", v.MaxActivationDistance)
+				end
+				local base = v:GetAttribute("Range_Old")
+				v.MaxActivationDistance = Value and (base * mult) or base
+			end
+		end
+	end,
+})
+
+ReachBox:AddToggle("InstantPrompts", {
+	Text = "Instant Prompts",
+	Default = false,
+	Tooltip = "Tương tác ngay lập tức",
+	Callback = function(Value)
+		for _, v in pairs(workspace:GetDescendants()) do
+			if v:IsA("ProximityPrompt") then
+				if not v:GetAttribute("Hold_Old") then
+					v:SetAttribute("Hold_Old", v.HoldDuration)
+				end
+				v.HoldDuration = Value and 0 or (v:GetAttribute("Hold_Old") or 0)
+			end
+		end
+	end,
+})
+
+ReachBox:AddToggle("PromptClip", {
+	Text = "Prompt Clip",
+	Default = false,
+	Tooltip = "Prompt No Clip",
+	Callback = function(Value)
+		for _, v in pairs(workspace:GetDescendants()) do
+			if v:IsA("ProximityPrompt") then
+				if not v:GetAttribute("LOS_Old") then
+					v:SetAttribute("LOS_Old", v.RequiresLineOfSight)
+				end
+				v.RequiresLineOfSight = Value and false or (v:GetAttribute("LOS_Old") \~= false)
+			end
+		end
+	end,
+})
+
+ReachBox:AddToggle("DoorReach", {
+	Text = "Door Reach",
+	Default = false,
+	Tooltip = "Tăng tầm prompt cửa(mở cửa từ xa)",
+})
 local CameraBox = Tabs.Visuals:AddLeftGroupbox('Camera','camera')
 local LightingBox = Tabs.Visuals:AddLeftGroupbox('Lighting','sun')
 local Aura999Conn = nil
@@ -7152,7 +7229,7 @@ if not Value then
 if LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityMani") then
 LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityMani"):Destroy()
 end
-if  Toggles.NoClip.Value then
+if Toggles.Noclip and Toggles.Noclip.Value then
 Toggles.NoClip:SetValue(false)
 end
 end
@@ -8596,26 +8673,6 @@ task.defer(function()
 		end
 	end)
 end)
-ReachBox:AddSlider("PromptReachMult", {
-	Text = "Prompt Reach Multiplier",
-	Min = 1,
-	Max = 3,
-	Default = 1.5,
-	Rounding = 1,
-	Compact = true,
-	Callback = function(Value)
-		if Toggles.PromptReach and Toggles.PromptReach.Value then
-			for _, v in pairs(workspace:GetDescendants()) do
-				if v:IsA("ProximityPrompt") then
-					local base = v:GetAttribute("Range_Old") or v:GetAttribute("Range") or v.MaxActivationDistance
-					if not v:GetAttribute("Range_Old") then
-						v:SetAttribute("Range_Old", base)
-					end
-					v.MaxActivationDistance = base * Value
-				end
-			end
-		end
-	end,
 
 local AntiSallyConn = nil
 BypassEntityBox:AddToggle("AntiSally", {
@@ -9858,7 +9915,7 @@ end
 if Options.AntiCheatMan and not Options.AntiCheatMan:GetState() and Toggles.AntiCheatMani and Toggles.AntiCheatMani.Value then
 	Toggles.AntiCheatMani:SetValue(false)
 end
-if Toggles.NoClip.Value then
+if Toggles.NoClip and Toggles.Noclip.Value then
 for _, v in ipairs(LocalPlayer.Character:GetChildren()) do
 if v:IsA("BasePart") and v.Name ~= "CollisionClone" and v.CanCollide then
 v.CanCollide = false
@@ -10013,7 +10070,7 @@ if v.Name == "FigureRig" or v.Name == "FigureRagdoll" then
 table.insert(Figures,v)
 end
 end
-if Toggles.PromptClip.Value then
+if Toggles.PromptClip and Toggles.PromptClip.Value then
 if v:IsA("ProximityPrompt") then
 v:SetAttribute("Clip", v.RequiresLineOfSight)
 v.RequiresLineOfSight = false
@@ -10024,7 +10081,7 @@ if v.Name == "ElevatorBreaker" then
 Breaker(v)
 end
 end
-if Toggles.PromptReach.Value then
+if Toggles.PromptReach and Toggles.PromptReach.Value then
 if v:IsA("ProximityPrompt") then
 v:SetAttribute("Range", v.MaxActivationDistance)
 v.MaxActivationDistance = v.MaxActivationDistance * 2
