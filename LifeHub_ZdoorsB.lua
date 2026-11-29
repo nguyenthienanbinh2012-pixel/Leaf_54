@@ -9915,7 +9915,7 @@ end
 if Options.AntiCheatMan and not Options.AntiCheatMan:GetState() and Toggles.AntiCheatMani and Toggles.AntiCheatMani.Value then
 	Toggles.AntiCheatMani:SetValue(false)
 end
-if Toggles.NoClip and Toggles.Noclip.Value then
+if Toggles.NoClip and Toggles.NoClip.Value then
 for _, v in ipairs(LocalPlayer.Character:GetChildren()) do
 if v:IsA("BasePart") and v.Name ~= "CollisionClone" and v.CanCollide then
 v.CanCollide = false
