@@ -492,6 +492,153 @@ table.insert(Connections, GameConns.Fly)
 table.insert(Connections, GameConns.Title)
 local MenuGroup = Tabs.Settings:AddLeftGroupbox('UI Settings')
 local UtilityBox = Tabs.Settings:AddRightGroupbox('Hub Utilities')
+-- ===== Mobile Buttons =====
+local MobileBox = Tabs.Settings:AddLeftGroupbox("Mobile Buttons", "smartphone")
+local LeafMobileGui = nil
+local LeafMobileBtns = {} -- name -> {frame, toggleName}
+local LeafMobileLocked = {}
+
+local MOBILE_BTNS = {
+	{ id = "ThirdPerson", label = "Third Person", toggle = "ThirdPerson" },
+	{ id = "Velocity", label = "Manip Velocity", toggle = "AntiCheatMani" }, -- Velocity/Pivot
+	{ id = "Immortal", label = "Immortal", toggle = "Immortal" },
+	{ id = "Freecam", label = "Freecam", toggle = "Freecam" },
+	{ id = "Fly", label = "Fly", toggle = "Flight" },
+}
+
+local function LeafMobilePlayClick()
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://6895079853"
+		s.Volume = 10
+		s.Parent = game:GetService("SoundService")
+		s:Play()
+		task.delay(2, function() s:Destroy() end)
+	end)
+end
+
+local function LeafMobileSetVisual(inner, on)
+	inner.BackgroundColor3 = on and Color3.fromRGB(40, 200, 120) or Color3.fromRGB(12, 14, 18)
+end
+
+local function LeafMobileDestroy()
+	if LeafMobileGui then
+		LeafMobileGui:Destroy()
+		LeafMobileGui = nil
+	end
+	table.clear(LeafMobileBtns)
+end
+
+local function LeafMobileBuild()
+	LeafMobileDestroy()
+	local pg = LocalPlayer:FindFirstChild("PlayerGui")
+	if not pg then return end
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "LeafMobileButtons"
+	sg.ResetOnSpawn = false
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	sg.Parent = pg
+	LeafMobileGui = sg
+
+	local startY = 0.35
+	for i, info in ipairs(MOBILE_BTNS) do
+		local holder = Instance.new("Frame")
+		holder.Name = info.id
+		holder.Size = UDim2.fromOffset(72, 72)
+		holder.Position = UDim2.new(0.85, 0, startY + (i - 1) * 0.12, 0)
+		holder.BackgroundColor3 = Color3.fromRGB(40, 160, 180) -- viền xanh lam-lá
+		holder.BorderSizePixel = 0
+		holder.Parent = sg
+		Instance.new("UICorner", holder).CornerRadius = UDim.new(1, 0)
+		local stroke = Instance.new("UIStroke", holder)
+		stroke.Color = Color3.fromRGB(60, 200, 190)
+		stroke.Thickness = 2
+
+		local inner = Instance.new("TextButton")
+		inner.Name = "Btn"
+		inner.Size = UDim2.new(1, -8, 1, -8)
+		inner.Position = UDim2.fromOffset(4, 4)
+		inner.BackgroundColor3 = Color3.fromRGB(12, 14, 18)
+		inner.Text = info.label
+		inner.TextWrapped = true
+		inner.TextColor3 = Color3.new(1, 1, 1)
+		inner.Font = Enum.Font.GothamBold
+		inner.TextSize = 11
+		inner.AutoButtonColor = false
+		inner.Parent = holder
+		Instance.new("UICorner", inner).CornerRadius = UDim.new(1, 0)
+
+		-- sync visual
+		local function sync()
+			local t = Toggles[info.toggle]
+			LeafMobileSetVisual(inner, t and t.Value)
+		end
+		sync()
+
+		-- drag (không bấm nhầm khi kéo)
+		local dragging, dragStart, startPos, moved = false, nil, nil, false
+		holder.InputBegan:Connect(function(inp)
+			if LeafMobileLocked[info.id] then return end
+			if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+				dragging = true
+				moved = false
+				dragStart = inp.Position
+				startPos = holder.Position
+			end
+		end)
+		holder.InputChanged:Connect(function(inp)
+			if not dragging or LeafMobileLocked[info.id] then return end
+			if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseMovement then
+				local d = inp.Position - dragStart
+				if d.Magnitude > 12 then moved = true end
+				holder.Position = UDim2.new(
+					startPos.X.Scale, startPos.X.Offset + d.X,
+					startPos.Y.Scale, startPos.Y.Offset + d.Y
+				)
+			end
+		end)
+		holder.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+				dragging = false
+			end
+		end)
+
+		inner.MouseButton1Click:Connect(function()
+			if moved then return end
+			local t = Toggles[info.toggle]
+			if not t then return end
+			t:SetValue(not t.Value)
+			LeafMobileSetVisual(inner, t.Value)
+			LeafMobilePlayClick()
+		end)
+
+		LeafMobileBtns[info.id] = { holder = holder, inner = inner, toggle = info.toggle }
+	end
+end
+
+MobileBox:AddToggle("MobileButtons", {
+	Text = "Mobile Buttons",
+	Default = false,
+	Tooltip = "KeyBinds Cho mobile",
+	Callback = function(Value)
+		if Value then LeafMobileBuild() else LeafMobileDestroy() end
+	end,
+})
+
+MobileBox:AddDropdown("LockMobileButtons", {
+	Text = "Lock Button",
+	Values = { "None", "ThirdPerson", "Velocity", "Immortal", "Freecam", "Fly" },
+	Default = "None",
+	Multi = true,
+	Callback = function(Value)
+		table.clear(LeafMobileLocked)
+		if type(Value) == "table" then
+			for k, on in pairs(Value) do
+				if on and k ~= "None" then LeafMobileLocked[k] = true end
+			end
+		end
+	end,
+})
 MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
 Library.ToggleKeybind = Options.MenuKeybind
 MenuGroup:AddToggle("ShowKeybinds", { Text = "Show Keybinds Overlay", Default = false }):OnChanged(function()
@@ -3328,64 +3475,102 @@ local Aura999Parts = {}
 LightingBox:AddToggle("Aura999", {
 	Text = "Aura999",
 	Default = false,
-	Tooltip = "Làm nhân Vật Aura999,Sigma",
+	Tooltip = "Bật chế độ Aura bản thân",
 	Callback = function(Value)
-		if Aura999Conn then
-			Aura999Conn:Disconnect()
-			Aura999Conn = nil
-		end
-		-- dọn
-		for _, o in ipairs(Aura999Parts) do
-			pcall(function() o:Destroy() end)
-		end
+		if Aura999Conn then Aura999Conn:Disconnect() Aura999Conn = nil end
+		for _, o in ipairs(Aura999Parts) do pcall(function() o:Destroy() end) end
 		table.clear(Aura999Parts)
-		local char = LocalPlayer.Character
-		if char then
+
+		local function clearChar(char)
+			if not char then return end
 			for _, p in ipairs(char:GetDescendants()) do
 				if p:IsA("BasePart") and p:GetAttribute("LeafAura999") then
 					pcall(function()
-						p.Material = p:GetAttribute("LeafAuraMat") or Enum.Material.Plastic
+						p.Material = Enum.Material[p:GetAttribute("LeafAuraMat") or "Plastic"] or Enum.Material.Plastic
 						p.Color = Color3.new(1, 1, 1)
 						p.Transparency = p:GetAttribute("LeafAuraT") or 0
+						p.Reflectance = 0
 					end)
 					p:SetAttribute("LeafAura999", nil)
+					local hl = p:FindFirstChild("LeafAuraHL")
+					if hl then hl:Destroy() end
 				end
 			end
+			local pg = LocalPlayer:FindFirstChild("PlayerGui")
+			local fx = pg and pg:FindFirstChild("LeafAuraScreen")
+			if fx then fx:Destroy() end
+			pcall(function()
+				if workspace.CurrentCamera then
+					workspace.CurrentCamera.FieldOfView = 70
+				end
+			end)
 		end
+
+		clearChar(LocalPlayer.Character)
 		if not Value then return end
+
+		local bodyCol = Color3.fromRGB(20, 90, 70)      -- xanh lá-lam đậm
+		local fillCol = Color3.fromRGB(30, 180, 120)
+		local outline = Color3.fromRGB(40, 255, 140)    -- viền lá
 
 		local function apply(char)
 			if not char then return end
 			for _, p in ipairs(char:GetDescendants()) do
-				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+				if p:IsA("BasePart") and p.Name \
+									~= "HumanoidRootPart" then
 					if not p:GetAttribute("LeafAura999") then
 						p:SetAttribute("LeafAura999", true)
 						p:SetAttribute("LeafAuraMat", p.Material.Name)
 						p:SetAttribute("LeafAuraT", p.Transparency)
 					end
-					p.Material = Enum.Material.Glass
-					p.Color = Color3.fromRGB(0, 100, 0) -- xanh lá đậm
-					p.Transparency = 0.35
-					-- highlight viền
+					p.Material = Enum.Material.ForceField -- phản chiếu / “glass” đậm
+					p.Color = bodyCol
+					p.Transparency = 0.15
+					p.Reflectance = 0.35
 					local hl = p:FindFirstChild("LeafAuraHL")
 					if not hl then
 						hl = Instance.new("Highlight")
 						hl.Name = "LeafAuraHL"
-						hl.FillColor = Color3.fromRGB(0, 180, 80)
-						hl.OutlineColor = Color3.fromRGB(0, 200, 255) -- xanh lam
-						hl.FillTransparency = 0.7
-						hl.OutlineTransparency = 0.1
-						hl.Adornee = char
-						hl.Parent = char
+						hl.Adornee = p
+						hl.Parent = p
 						table.insert(Aura999Parts, hl)
-						break -- 1 highlight cho cả model
 					end
+					hl.FillColor = fillCol
+					hl.OutlineColor = outline
+					hl.FillTransparency = 0.55
+					hl.OutlineTransparency = 0
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 				end
 			end
+			-- màn hình viền xanh nhẹ
+			local pg = LocalPlayer:FindFirstChild("PlayerGui")
+			if pg and not pg:FindFirstChild("LeafAuraScreen") then
+				local sg = Instance.new("ScreenGui")
+				sg.Name = "LeafAuraScreen"
+				sg.ResetOnSpawn = false
+				sg.IgnoreGuiInset = true
+				sg.Parent = pg
+				local f = Instance.new("Frame")
+				f.BackgroundTransparency = 1
+				f.Size = UDim2.fromScale(1, 1)
+				f.Parent = sg
+				local stroke = Instance.new("UIStroke")
+				stroke.Thickness = 6
+				stroke.Color = Color3.fromRGB(40, 200, 140)
+				stroke.Transparency = 0.45
+				stroke.Parent = f
+				table.insert(Aura999Parts, sg)
+			end
+			pcall(function()
+				if workspace.CurrentCamera then
+					workspace.CurrentCamera.FieldOfView = 85
+				end
+			end)
 		end
+
 		apply(LocalPlayer.Character)
 		Aura999Conn = LocalPlayer.CharacterAdded:Connect(function(c)
-			task.wait(0.3)
+			task.wait(0.5)
 			if Toggles.Aura999 and Toggles.Aura999.Value then apply(c) end
 		end)
 	end,
