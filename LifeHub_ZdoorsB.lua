@@ -8616,38 +8616,7 @@ ReachBox:AddSlider("PromptReachMult", {
 			end
 		end
 	end,
-})
-ReachBox:AddToggle('PromptReach',{
-	Text = "Prompt Reach",
-	Default = false,
-	Callback = function(Value)
-		local mult = (Options.PromptReachMult and Options.PromptReachMult.Value) or 1.5
-		for _, v in pairs(workspace:GetDescendants()) do
-			if v:IsA("ProximityPrompt") then
-				if not v:GetAttribute("Range_Old") then
-					v:SetAttribute("Range_Old", v.MaxActivationDistance)
-				end
-				local base = v:GetAttribute("Range_Old")
-				v.MaxActivationDistance = Value and (base * mult) or base
-			end
-		end
-	end
-})
-ReachBox:AddToggle('InstantPrompts',{
-	Text = "Instant Prompts",
-	Default = false,
-	Tooltip = "Ép Tương Tác Prompt về 0,Áp dụng cho tất cả Prompt",
-	Callback = function(Value)
-		for _, v in pairs(workspace:GetDescendants()) do
-			if v:IsA("ProximityPrompt") then
-				if not v:GetAttribute("Hold_Old") then
-					v:SetAttribute("Hold_Old", v.HoldDuration)
-				end
-				v.HoldDuration = Value and 0 or (v:GetAttribute("Hold_Old") or 0)
-			end
-		end
-	end,
-})
+
 local AntiSallyConn = nil
 BypassEntityBox:AddToggle("AntiSally", {
 	Text = "Anti Sally",
@@ -8755,26 +8724,7 @@ BypassEntityBox:AddToggle("AntiSally", {
 			end
 		end)
 	end,
-})
-ReachBox:AddToggle('PromptClip',{
-	Text = "Prompt Clip",
-	Default = false,
-	Callback = function(Value)
-		for _, v in pairs(workspace:GetDescendants()) do
-			if v:IsA("ProximityPrompt") then
-				if not v:GetAttribute("Clip") then
-					v:SetAttribute("Clip", v.RequiresLineOfSight)
-				end
-				v.RequiresLineOfSight = Value and false or (v:GetAttribute("Clip") ~= false)
-			end
-		end
-	end
-})
-ReachBox:AddToggle('DoorReach',{
-	Text = "Door Reach",
-	Default = false,
-	Tooltip = "Mở cửa từ phạm vi cửa",
-})
+
 PlayerColor = Color3.fromRGB(150, 150, 150)
 ESPBox:AddToggle('Player', {
 Text = "Player",
@@ -9881,29 +9831,32 @@ local currentPivot = LocalPlayer.Character:GetPivot()
 LocalPlayer.Character:PivotTo(currentPivot  * CFrame.new(0, 0, 10000))
 end
 end
-if Options.AutoInteractKeybind:GetState() and not Toggles.AutoInteract.Value then
-Toggles.AutoInteract:SetValue(true)
+if Options.AutoInteractKeybind and Options.AutoInteractKeybind:GetState() and Toggles.AutoInteract and not Toggles.AutoInteract.Value then
+	Toggles.AutoInteract:SetValue(true)
 end
-if not Options.AutoInteractKeybind:GetState() and  Toggles.AutoInteract.Value then
-Toggles.AutoInteract:SetValue(false)
+if Options.AutoInteractKeybind and not Options.AutoInteractKeybind:GetState() and Toggles.AutoInteract and Toggles.AutoInteract.Value then
+	Toggles.AutoInteract:SetValue(false)
 end
-if Options.NoclipKeybind:GetState() and not Toggles.NoClip.Value then
-Toggles.NoClip:SetValue(true)
+
+if Options.NoclipKeybind and Options.NoclipKeybind:GetState() and Toggles.NoClip and not Toggles.NoClip.Value then
+	Toggles.NoClip:SetValue(true)
 end
-if not Options.NoclipKeybind:GetState() and  Toggles.NoClip.Value then
-Toggles.NoClip:SetValue(false)
+if Options.NoclipKeybind and not Options.NoclipKeybind:GetState() and Toggles.NoClip and Toggles.NoClip.Value then
+	Toggles.NoClip:SetValue(false)
 end
-if Options.ThirdpersonKeybind:GetState() and not Toggles.ThirdPerson.Value then
-Toggles.ThirdPerson:SetValue(true)
+
+if Options.ThirdpersonKeybind and Options.ThirdpersonKeybind:GetState() and Toggles.ThirdPerson and not Toggles.ThirdPerson.Value then
+	Toggles.ThirdPerson:SetValue(true)
 end
-if not Options.ThirdpersonKeybind:GetState() and  Toggles.ThirdPerson.Value then
-Toggles.ThirdPerson:SetValue(false)
+if Options.ThirdpersonKeybind and not Options.ThirdpersonKeybind:GetState() and Toggles.ThirdPerson and Toggles.ThirdPerson.Value then
+	Toggles.ThirdPerson:SetValue(false)
 end
-if Options.AntiCheatMan:GetState() and not Toggles.AntiCheatMani.Value then
-Toggles.AntiCheatMani:SetValue(true)
+
+if Options.AntiCheatMan and Options.AntiCheatMan:GetState() and Toggles.AntiCheatMani and not Toggles.AntiCheatMani.Value then
+	Toggles.AntiCheatMani:SetValue(true)
 end
-if not Options.AntiCheatMan:GetState() and  Toggles.AntiCheatMani.Value then
-Toggles.AntiCheatMani:SetValue(false)
+if Options.AntiCheatMan and not Options.AntiCheatMan:GetState() and Toggles.AntiCheatMani and Toggles.AntiCheatMani.Value then
+	Toggles.AntiCheatMani:SetValue(false)
 end
 if Toggles.NoClip.Value then
 for _, v in ipairs(LocalPlayer.Character:GetChildren()) do
