@@ -9566,7 +9566,7 @@ PL:FireServer(Code)
 end
 end
 end
-if Toggles.DoorReach.Value and DoorReach > 0.15 then
+if Toggles.DoorReach and Toggles.DoorReach.Value and DoorReach > 0.15 then
 	DoorReach = 0
 	local Rooms = workspace:FindFirstChild("CurrentRooms")
 	local Room = Rooms and Rooms:FindFirstChild(tostring(tonumber(LatestRoom.Value) or 0))
@@ -9928,7 +9928,7 @@ LocalPlayer.Character.Collision.CollisionCrouch.CanCollide = false
 end
 end
 end
-if not Toggles.NoClip.Value then
+if not (Toggles.NoClip and Toggles.NoClip.Value) then
 for _, v in pairs(LocalPlayer.Character:GetChildren()) do
 if v.Name ~= "CollisionClone" and v.Name ~= "Collision" then
 if v:IsA("BasePart") and not v.CanCollide then
