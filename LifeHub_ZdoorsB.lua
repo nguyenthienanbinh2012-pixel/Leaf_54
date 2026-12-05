@@ -2922,6 +2922,268 @@ ExploitOtherBox:AddToggle("DisableFiredampEffect", {
 		end)
 	end,
 })
+-- ===== Operation Spoofing Revive (double-click) =====
+-- Kiểu FakeRevive DOORS: clone hum + LeafTool + gravity 0 + massless + cam
+-- Sửa: không Underwater — Health=0 + BreakJointsOnDeath=false; tool = LeafTool
+local UFO_SpoofLast = 0
+local UFO_FR = { on = false, conns = {}, oldGravity = 196.2 }
+
+local function UFO_FR_Clear()
+	for _, c in pairs(UFO_FR.conns) do
+		pcall(function()
+			if typeof(c) == "RBXScriptConnection" then
+				c:Disconnect()
+			elseif typeof(c) == "thread" then
+				task.cancel(c)
+			end
+		end)
+	end
+	table.clear(UFO_FR.conns)
+	if UFO_FR.on then
+		pcall(function()
+			workspace.Gravity = UFO_FR.oldGravity or 196.2
+		end)
+	end
+	UFO_FR.on = false
+end
+
+ExploitOtherBox:AddButton({
+	Text = "Operation Spoofing Revive",
+	Func = function()
+		local now = tick()
+		if now - UFO_SpoofLast > 1.25 then
+			UFO_SpoofLast = now
+			if Notify then
+				Notify("Click để xác nhận Operation Spoofing Revive", 2)
+			end
+			return
+		end
+		UFO_SpoofLast = 0
+		UFO_FR_Clear()
+
+		local ok, err = pcall(function()
+			local char = LocalPlayer.Character
+			if not char then
+				error("no character")
+			end
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			local root = char:FindFirstChild("HumanoidRootPart")
+			if not hum or not root then
+				error("no humanoid/root")
+			end
+
+			-- room 0: cảnh báo (giống logic “phải qua cửa đầu”)
+			local roomVal = tonumber(LocalPlayer:GetAttribute("CurrentRoom"))
+				or (LatestRoom and LatestRoom.Value)
+			if roomVal == 0 and Notify then
+				Notify("Spoof Revive: Cần bản thân trên Phòng đầu", 3)
+			end
+
+			-- tắt module client nếu có (Oxygen / Health / Inventory)
+			pcall(function()
+				local mainUI = LocalPlayer.PlayerGui:FindFirstChild("MainUI")
+				local init = mainUI and mainUI:FindFirstChild("Initiator")
+				local mg = init and init:FindFirstChild("Main_Game")
+				if mg then
+					for _, n in ipairs({ "Oxygen", "Health", "Inventory" }) do
+						local m = mg:FindFirstChild(n)
+						if m and m.Enabled ~= nil then
+							m.Enabled = false
+						end
+					end
+				end
+			end)
+
+			-- Kill Character
+			hum.BreakJointsOnDeath = false
+			hum.Health = 0
+			task.wait(0.15)
+
+			pcall(function()
+				if Toggles.SpeedBypass and Toggles.SpeedBypass.SetValue then
+					Toggles.SpeedBypass:SetValue(false)
+				end
+				if Options.WalkSpeed and Options.WalkSpeed.SetMax then
+					Options.WalkSpeed:SetMax(75)
+				end
+				if Options.FlySpeed and Options.FlySpeed.SetMax then
+					Options.FlySpeed:SetMax(75)
+				end
+			end)
+
+			UFO_FR.oldGravity = workspace.Gravity
+			UFO_FR.on = true
+			workspace.Gravity = 0
+
+			-- camera module client
+			pcall(function()
+				local mg = LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game
+				local camMod = mg and mg:FindFirstChild("Camera")
+				if camMod and camMod.Enabled ~= nil then
+					camMod.Enabled = false
+				end
+			end)
+
+			task.wait(0.1)
+
+			-- ẩn hotbar
+			pcall(function()
+				local hotbar = LocalPlayer.PlayerGui.MainUI.MainFrame.Hotbar
+				for _, item in ipairs(hotbar:GetChildren()) do
+					if item:IsA("TextButton") then
+						item.Visible = false
+					end
+				end
+			end)
+
+			local tool = Instance.new("Tool")
+			tool.RequiresHandle = false
+			tool.Name = "LeafTool"
+			tool.Parent = char
+
+			hum.Name = "old_Humanoid"
+			local newHum = hum:Clone()
+			newHum.Name = "Humanoid"
+			newHum.Parent = char
+			task.wait()
+			hum:Destroy()
+			hum = newHum
+			hum.BreakJointsOnDeath = false
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+
+			local cam = workspace.CurrentCamera
+			if cam then
+				cam.CameraSubject = char
+			end
+
+			local pivot = root.CFrame
+				* CFrame.new(
+					math.random(-100, 100) / 200,
+					math.random(-100, 100) / 200,
+					math.random(-100, 100) / 200
+				)
+			root.CFrame = pivot
+			local attempts = 0
+			repeat
+				task.wait()
+				attempts += 1
+				if root and root.Parent then
+					root.CFrame = pivot
+				end
+			until (tool.Parent ~= char or not root or not root.Parent or attempts > 250) and attempts > 2
+			pcall(function()
+				tool:Destroy()
+			end)
+
+			-- massless + physical
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart")
+					and part.Name ~= "UpperTorso"
+					and part.Name ~= "Collision"
+					and (not part.Parent or part.Parent.Name ~= "Collision")
+				then
+					pcall(function()
+						part.Massless = true
+						part.CustomPhysicalProperties = PhysicalProperties.new(100, 0.3, 0.5, 1, 1)
+					end)
+				end
+			end
+
+			for _, w in ipairs(char:GetChildren()) do
+				if w:IsA("Weld") then
+					w:Destroy()
+				end
+			end
+
+			-- cam lại
+			pcall(function()
+				if workspace.CurrentCamera then
+					workspace.CurrentCamera:Destroy()
+				end
+			end)
+			task.wait(0.1)
+			cam = workspace.CurrentCamera
+			local h = char:FindFirstChildWhichIsA("Humanoid")
+			if cam and h then
+				cam.CameraSubject = h
+				cam.CameraType = Enum.CameraType.Custom
+			end
+			LocalPlayer.CameraMinZoomDistance = 0.5
+			LocalPlayer.CameraMaxZoomDistance = 400
+			pcall(function()
+				LocalPlayer.CameraMode = Enum.CameraMode.Classic
+			end)
+			if char:FindFirstChild("Head") then
+				char.Head.Anchored = false
+			end
+
+			-- preview body (visual) — neo, không thay character thật
+			pcall(function()
+				local desc = Players:GetHumanoidDescriptionFromUserId(LocalPlayer.UserId)
+				desc.HeightScale = 1.2
+				local preview = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+				preview.Name = "UFO_PreviewCharacter"
+				preview.Parent = workspace
+				if preview.PrimaryPart or preview:FindFirstChild("HumanoidRootPart") then
+					local pp = preview:FindFirstChild("HumanoidRootPart")
+					if pp then
+						pp.Anchored = true
+					end
+				end
+				if char:FindFirstChild("UpperTorso") then
+					char.UpperTorso.CanCollide = false
+				end
+				table.insert(UFO_FR.conns, preview)
+			end)
+
+			-- giữ BreakJoints
+			local keep = task.spawn(function()
+				for _ = 1, 200 do
+					local h2 = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+					if not h2 then
+						break
+					end
+					h2.BreakJointsOnDeath = false
+					h2.PlatformStand = false
+					h2.AutoRotate = true
+					if h2.WalkSpeed <= 0 then
+						h2.WalkSpeed = 16
+					end
+					task.wait(0.1)
+				end
+			end)
+			table.insert(UFO_FR.conns, keep)
+
+			if Notify then
+				Notify("Operation Spoofing Revive It's working fine.", 4)
+			end
+		end)
+
+		if not ok and Notify then
+			Notify("Spoof Revive lỗi: " .. tostring(err), 4)
+			UFO_FR_Clear()
+			pcall(function()
+				local p = workspace:FindFirstChild("UFO_PreviewCharacter")
+				if p then
+					p:Destroy()
+				end
+			end)
+		end
+	end,
+})
+
+task.defer(function()
+	task.wait(0.5)
+	pcall(function()
+		for _, d in ipairs(game:GetService("CoreGui"):GetDescendants()) do
+			if d:IsA("TextLabel") and d.Text == "Operation Spoofing Revive" then
+				d.RichText = true
+				d.Text = '<font color="rgb(255,40,40)">Operation Spoofing Revive</font>'
+				break
+			end
+		end
+	end)
+end)
 local KillPlayerBox = SubExploit:AddRightGroupbox("Kill Player", "ban")
 KillPlayerBox:AddDropdown("KillPlayerTarget", {
 	Text = "Target Player",
