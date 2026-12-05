@@ -642,7 +642,7 @@ MobileBox:AddDropdown("LockMobileButtons", {
 MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
 Library.ToggleKeybind = Options.MenuKeybind
 MenuGroup:AddToggle("ShowKeybinds", { Text = "Show Keybinds Overlay", Default = false }):OnChanged(function()
-Library.KeybindFrame.Visible = Toggles.ShowKeybinds.Value
+Library.KeybindFrame.Visible = Toggles.ShowKeybinds and Toggles.ShowKeybinds.Value
 end)
 MenuGroup:AddToggle("ShowCustomCursor", {
 Text = "Custom Cursor",
@@ -744,7 +744,7 @@ local AdjustedPos = Pos and Pos +Vector3.new(0, 0, 1)
 p:ComputeAsync(Root.Position, AdjustedPos)
 if  p.Status ~= Enum.PathStatus.Success then return end
 for _, waypoint in ipairs(p:GetWaypoints()) do
-if not Toggles.AutoRooms.Value or Library.Unloaded then break end
+if not (Toggles.AutoRooms and Toggles.AutoRooms.Value) or Library.Unloaded then break end
 local Dist = (Root.Position - waypoint.Position).Magnitude
 if Dist >= 2 then
 Humanoid:MoveTo(waypoint.Position)
@@ -2147,7 +2147,7 @@ OutdoorsFloor:AddToggle("DeleteEyestalk", {
 						local activated = trigger:GetAttribute("Activated") or trigger:GetAttribute("Used")
 						if not activated then
 							local t0 = tick()
-							while tick() - t0 < 3 and Toggles.DeleteEyestalk.Value do
+		while tick()-t0 < 3 and Toggles.DeleteEyestalk and Toggles.DeleteEyestalk.Value do
 								pcall(function()
 									if d:IsA("Model") then
 										d:PivotTo(root.CFrame)
@@ -5315,7 +5315,7 @@ setro(mt, false)
 mt.__index = newcclosure(function(t, k)
 if not checkcaller() and k == "MoveDirection" and t:IsA("Humanoid") then
 local char = LocalPlayer.Character
-if char and Toggles.AutoRooms.Value and not char:GetAttribute("Hiding") then
+if char and Toggles.AutoRooms and Toggles.AutoRooms.Value and not char:GetAttribute("Hiding") then
 return Vector3.new(0, 0, 1)
 end
 end
@@ -5880,7 +5880,7 @@ local function Breaker(part)
 local label = part:WaitForChild("SurfaceGui"):WaitForChild("Frame"):WaitForChild("Code")
 local function run()
 task.wait(0.05)
-if not Toggles.AutoBreaker.Value then return end
+if not (Toggles.AutoBreaker and Toggles.AutoBreaker.Value) then return end
 local target = tonumber(label.Text)
 if target then
 for _, v in part:GetChildren() do
@@ -7492,7 +7492,7 @@ if LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityMani") then
 LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityMani"):Destroy()
 end
 if Toggles.Noclip and Toggles.Noclip.Value then
-Toggles.NoClip:SetValue(false)
+Toggles.Noclip:SetValue(false)
 end
 end
 end
@@ -7506,10 +7506,146 @@ end,
 ChangedCallback = function(NewKey, NewModifiers)
 end,
 })
+-- ===== Phase Axial =====
+local PhaseAxialConn = nil
+local PhaseAxialParts = {} -- [part] = oldCanCollide
+
+local function PhaseAxialRestoreCollide()
+	for p, old in pairs(PhaseAxialParts) do
+		pcall(function()
+			if p and p.Parent then
+				p.CanCollide = old
+			end
+		end)
+	end
+	table.clear(PhaseAxialParts)
+end
+
+local function PhaseAxialMuteConflicts(on)
+	-- tắt AntiCheat Pivot/Velocity, Speed, Fly + mobile manip
+	if on then
+		if Toggles.AntiCheatMani and Toggles.AntiCheatMani.Value then
+			Toggles.AntiCheatMani:SetValue(false)
+		end
+		if Toggles.Flight and Toggles.Flight.Value then
+			Toggles.Flight:SetValue(false)
+		end
+		if Toggles.EnableMovementSpeed and Toggles.EnableMovementSpeed.Value then
+			Toggles.EnableMovementSpeed:SetValue(false)
+		end
+		if Toggles.BypassSpeed and Toggles.BypassSpeed.Value then
+			Toggles.BypassSpeed:SetValue(false)
+		end
+		if Toggles.MobileButtons and Toggles.MobileButtons.Value then
+			-- không bắt buộc tắt GUI mobile; vô hiệu manip trên mobile bằng tắt AntiCheatMani + Flight
+		end
+		-- xóa VelocityMani nếu còn
+		pcall(function()
+			local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+			local bv = r and r:FindFirstChild("VelocityMani")
+			if bv then bv:Destroy() end
+		end)
+	end
+end
+
+BypassBox:AddToggle("PhaseAxial", {
+	Text = "Phase Axial",
+	Default = false,
+	Tooltip = "Phase nhân vật di chuyển theo trục.",
+	Callback = function(Value)
+		if PhaseAxialConn then
+			PhaseAxialConn:Disconnect()
+			PhaseAxialConn = nil
+		end
+		PhaseAxialRestoreCollide()
+		if not Value then
+			return
+		end
+
+		PhaseAxialMuteConflicts(true)
+
+		PhaseAxialConn = game:GetService("RunService").Heartbeat:Connect(function(dt)
+			if not (Toggles.PhaseAxial and Toggles.PhaseAxial.Value) then
+				return
+			end
+			-- luôn ép conflict tắt
+			if Toggles.AntiCheatMani and Toggles.AntiCheatMani.Value then
+				Toggles.AntiCheatMani:SetValue(false)
+			end
+			if Toggles.Flight and Toggles.Flight.Value then
+				Toggles.Flight:SetValue(false)
+			end
+			if Toggles.EnableMovementSpeed and Toggles.EnableMovementSpeed.Value then
+				Toggles.EnableMovementSpeed:SetValue(false)
+			end
+
+			local char = LocalPlayer.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if not hum or not root then
+				return
+			end
+
+			-- chỉ khi nhân vật đang di chuyển
+			local moving = hum.MoveDirection.Magnitude > 0.05
+				or (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude > 0.5
+			if not moving then
+				PhaseAxialRestoreCollide()
+				return
+			end
+
+			if hum.WalkSpeed ~= 2.5 then
+				hum.WalkSpeed = 2.5
+			end
+
+			-- tắt va chạm cơ thể (giống velocity anticheat style)
+			for _, p in ipairs(char:GetChildren()) do
+				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+					if PhaseAxialParts[p] == nil then
+						PhaseAxialParts[p] = p.CanCollide
+					end
+					p.CanCollide = false
+				end
+			end
+			local coll = char:FindFirstChild("Collision")
+			if coll and coll:IsA("BasePart") then
+				if PhaseAxialParts[coll] == nil then
+					PhaseAxialParts[coll] = coll.CanCollide
+				end
+				coll.CanCollide = false
+				local crouch = coll:FindFirstChild("CollisionCrouch")
+				if crouch and crouch:IsA("BasePart") then
+					if PhaseAxialParts[crouch] == nil then
+						PhaseAxialParts[crouch] = crouch.CanCollide
+					end
+					crouch.CanCollide = false
+				end
+			end
+
+			-- hướng đi = hướng camera (cả nhìn xuống → có thể lún)
+			local cam = workspace.CurrentCamera
+			if not cam then
+				return
+			end
+			local look = cam.CFrame.LookVector
+			-- không flatten Y: nhìn đất thì có thành phần Y âm
+			if look.Magnitude < 1e-3 then
+				return
+			end
+			look = look.Unit
+			local speed = 2.5
+			root.AssemblyLinearVelocity = look * speed
+			-- giữ MoveDirection game không kéo lại ngang
+			pcall(function()
+				hum:Move(Vector3.zero, false)
+			end)
+		end)
+	end,
+})
 task.spawn(function()
 while task.wait() do
 if Library.Unloaded then break end
-if Toggles.BypassSpeed.Value then
+if Toggles.BypassSpeed and Toggles.BypassSpeed.Value then
 if CollisionClone then
 CollisionClone.Massless = true
 end
@@ -7518,12 +7654,12 @@ end
 end
 end)
 table.insert(Connections,workspace.ChildAdded:Connect(function(v)
-if Toggles.AntiBanana.Value then
+if Toggles.AntiBanana and Toggles.AntiBanana.Value then
 if v.Name == "BananaPeel" then
 v.CanTouch = false
 end
 end
-if Toggles.AntiJeff.Value then
+if Toggles.AntiJeff and Toggles.AntiJeff.Value then
 if v.Name == "JeffTheKiller" then
 repeat task.wait() until v.PrimaryPart and isnetworkowner(v.PrimaryPart)
 for _, i in pairs(v:GetChildren()) do
@@ -7547,7 +7683,7 @@ BypassEntityBox:AddToggle("AntiAlma", {
 			if c.Name == "Alma" then pcall(function() c:Destroy() end) end
 		end
 		AlmaConnection = workspace.ChildAdded:Connect(function(child)
-			if child.Name == "Alma" and Toggles.AntiAlma.Value then
+if child.Name == "Alma" and Toggles.AntiAlma and Toggles.AntiAlma.Value then
 				pcall(function() child:Destroy() end)
 			end
 		end)
@@ -9104,7 +9240,7 @@ do
 		InfCrucifixRaycastParams.FilterType = Enum.RaycastFilterType.Blacklist
 
 		InfCrucifixConnection = RunService.RenderStepped:Connect(function()
-			if not Toggles.InfCrucifix.Value then
+if not (Toggles.InfCrucifix and Toggles.InfCrucifix.Value) then
 				if InfCrucifixConnection then
 					InfCrucifixConnection:Disconnect()
 					InfCrucifixConnection = nil
@@ -9400,8 +9536,7 @@ for _, v in pairs(char:GetChildren()) do
 if v:IsA("Accessory") then
 local handle = v:FindFirstChild("Handle")
 if handle then
-handle.Transparency = Toggles.ThirdPerson.Value and 0 or 1
-handle.LocalTransparencyModifier = Toggles.ThirdPerson.Value and 0 or 1
+(Toggles.ThirdPerson and Toggles.ThirdPerson.Value) and 0 or 1
 end
 end
 end
@@ -9450,7 +9585,7 @@ fcPart.Position = fcPart.Position + (finalMove * speed * dt)
 end
 end
 end
-if Toggles.DeleteFigureFE.Value and Figures then
+if Toggles.DeleteFigureFE and Toggles.DeleteFigureFE.Value and Figures then
 for _, v in pairs(Figures) do
 local Root = v:FindFirstChild("Root")
 if not IsNetworkOwner then
@@ -9573,7 +9708,7 @@ Toggles.AutoMinecart:SetValue(false)
 require(LocalPlayer.PlayerScripts.PlayerModule):GetControls().GetMoveVector = Control
 end
 end
-if Toggles.InfItems.Value and InfItemsDelay > 0.15 then
+if Toggles.InfItems and Toggles.InfItems.Value and InfItemsDelay > 0.15 then
 InfItemsDelay = 0
 for _, Prompt in pairs(Stored) do
 InfPrompt(Prompt)
@@ -9586,7 +9721,7 @@ if Code and LatestRoom.Value == 50 then
 Notify("Code " .. Code)
 end
 end
-if Toggles.Flight.Value then
+if Toggles.Flight and Toggles.Flight.Value then
 if not LocalPlayer.Character.HumanoidRootPart:FindFirstChild("FlightVelocity") then
 local Velocity = Instance.new("BodyVelocity", LocalPlayer.Character.HumanoidRootPart)
 Velocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
@@ -9660,7 +9795,7 @@ if (Toggles.AntiNoise and Toggles.AntiNoise.Value)
 		end
 	end
 end
-if Toggles.Godmode.Value then
+if Toggles.Godmode and Toggles.Godmode.Value then
 	local char = LocalPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -9806,7 +9941,7 @@ if Toggles.GodModeFigure and Toggles.GodModeFigure.Value then
 	end
 end
 if not HookMeta then
-if Toggles.FigureHearing.Value then
+if Toggles.FigureHearing and Toggles.FigureHearing.Value then
 if RemotesFolder:FindFirstChild("Crouch") then
 RemotesFolder.Crouch:FireServer(true)
 end
@@ -9850,14 +9985,14 @@ if Toggles.DoorReach and Toggles.DoorReach.Value and DoorReach > 0.15 then
 		end
 	end
 end
-if Toggles.NoAcc.Value then
-	if not Toggles.Flight.Value then
+if Toggles.NoAcc and Toggles.NoAcc.Value then
+if not (Toggles.Flight and Toggles.Flight.Value) then
 		if LocalPlayer.Character.HumanoidRootPart.CustomPhysicalProperties ~= PhysicalProperties.new(100, 0.1, 0.1, 0.1, 0.1) then
 			LocalPlayer.Character.HumanoidRootPart.CustomPhysicalProperties = PhysicalProperties.new(100, 0.1, 0.1, 0.1, 0.1)
 		end
 	end
 end
-if Toggles.EnableJump.Value then
+if Toggles.EnableJump and Toggles.EnableJump.Value then
 	if not LocalPlayer.Character:GetAttribute("CanJump") then
 		LocalPlayer.Character:SetAttribute("CanJump", true)
 	end
@@ -10108,7 +10243,7 @@ if Toggles.Screech and Toggles.Screech.Value then
 		if sc then pcall(function() sc:Destroy() end) end
 	end
 end
-if Toggles.FullBright.Value then
+if Toggles.FullBright and Toggles.FullBright.Value then
 if Lighting.Ambient ~= Color3.new(1, 1, 1) then
 Lighting.Ambient = Color3.new(1, 1, 1)
 end
@@ -10449,7 +10584,7 @@ local UtilityBox = Tabs.Settings:AddRightGroupbox('Hub Utilities')
 MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
 Library.ToggleKeybind = Options.MenuKeybind
 MenuGroup:AddToggle("ShowKeybinds", { Text = "Show Keybinds Overlay", Default = false }):OnChanged(function()
-Library.KeybindFrame.Visible = Toggles.ShowKeybinds.Value
+Library.KeybindFrame.Visible = Toggles.ShowKeybinds and Toggles.ShowKeybinds.Value
 end)
 MenuGroup:AddToggle("ShowCustomCursor", {
 Text = "Custom Cursor",
