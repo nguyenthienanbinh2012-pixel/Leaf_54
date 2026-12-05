@@ -7491,8 +7491,8 @@ if not Value then
 if LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityMani") then
 LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityMani"):Destroy()
 end
-if Toggles.Noclip and Toggles.Noclip.Value then
-Toggles.Noclip:SetValue(false)
+if Toggles.NoClip and Toggles.NoClip.Value then
+Toggles.NoClip:SetValue(false)
 end
 end
 end
@@ -8967,94 +8967,95 @@ BypassEntityBox:AddToggle("AntiHaste", {
 	Text = "Anti Haste",
 	Default = false,
 	Risky = true,
-	Tooltip = "Xoá Visual Haste + Điều chỉnh Coliison Part Né va Chạm",
+	Tooltip = "Phòng chống haste",
 	Callback = function(Value)
 		if HasteHookConn then
 			task.cancel(HasteHookConn)
 			HasteHookConn = nil
 		end
-		if not Value then return end
-		HasteHookConn = task.spawn(function()
-			while Toggles.AntiHaste and Toggles.AntiHaste.Value do
-				local char = LocalPlayer.Character
-				local root = char and char:FindFirstChild("HumanoidRootPart")
-				local coll = char and (char:FindFirstChild("Collision") or char:FindFirstChild("CollisionPart") or char:FindFirstChild("CollisionClone"))
-				if root then
-					-- tìm Haste
-					local haste = workspace:FindFirstChild("Haste") or workspace:FindFirstChild("HasteEntity")
-					if not haste then
-						for _, c in ipairs(workspace:GetChildren()) do
-							if typeof(c.Name) == "string" and string.lower(c.Name):find("haste") then
-								haste = c
-								break
-							end
-						end
-					end
-					if haste then
-						local hp = haste.PrimaryPart or haste:FindFirstChildWhichIsA("BasePart")
-						if hp then
-							local dist = (hp.Position - root.Position).Magnitude
-
-							-- ===== Lớp 1: ≤125 studs =====
-							if dist <= 125 then
-								pcall(function()
-									-- đứng yên entity
-									hp.AssemblyLinearVelocity = Vector3.zero
-									hp.AssemblyAngularVelocity = Vector3.zero
-									local hHum = haste:FindFirstChildOfClass("Humanoid")
-									if hHum then
-										hHum.WalkSpeed = 0
-										hHum.JumpPower = 0
-										pcall(function() hHum.JumpHeight = 0 end)
-										pcall(function()
-											hHum:Move(Vector3.zero, false)
-										end)
-									end
-									-- path / body movers
-									for _, d in ipairs(haste:GetDescendants()) do
-										if d:IsA("BodyVelocity") or d:IsA("BodyPosition") or d:IsA("BodyGyro")
-											or d:IsA("LinearVelocity") or d:IsA("AlignPosition")
-											or d:IsA("VectorForce") or d:IsA("PathfindingModifier") then
-											pcall(function() d:Destroy() end)
-										end
-										if d:IsA("BasePart") then
-											d.AssemblyLinearVelocity = Vector3.zero
-										end
-										-- tắt FX
-										if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
-											d.Enabled = false
-										end
-									end
-									-- xóa hiệu ứng camera
-									local cam = workspace.CurrentCamera
-									if cam then
-										for _, fx in ipairs(cam:GetChildren()) do
-											local n = string.lower(fx.Name)
-											if n:find("haste") or n:find("chase") or n:find("distort") then
-												pcall(function() fx:Destroy() end)
-											end
-										end
-									end
-								end)
-							end
-
-							-- ===== Lớp 2: ≤50 studs — Collision xuống -49999 =====
-							if dist <= 50 and coll and coll:IsA("BasePart") then
-								pcall(function()
-									local pos = coll.Position
-									coll.Position = Vector3.new(pos.X, -49999, pos.Z)
-									-- nếu có CollisionCrouch
-									local crouch = coll:FindFirstChild("CollisionCrouch")
-									if crouch and crouch:IsA("BasePart") then
-										local cp = crouch.Position
-										crouch.Position = Vector3.new(cp.X, -49999, cp.Z)
-									end
-								end)
-							end
+		if not Value then
+			-- khôi phục tên module nếu còn
+			pcall(function()
+				local folders = {
+					ReplicatedStorage:FindFirstChild("ClientModules"),
+					ReplicatedStorage:FindFirstChild("ModulesClient"),
+					ReplicatedStorage:FindFirstChild("Modules"),
+				}
+				for _, folder in ipairs(folders) do
+					if not folder then continue end
+					for _, d in ipairs(folder:GetDescendants()) do
+						local ln = string.lower(d.Name)
+						if ln == "haste_disabled" or ln == "haste_disabled" then
+							d.Name = "Haste"
+						elseif ln:find("haste") and ln:find("disabled") then
+							d.Name = d.Name:gsub("_?[Dd]isabled", ""):gsub("haste_disabled", "Haste")
 						end
 					end
 				end
-				task.wait() -- mỗi frame-ish
+			end)
+			return
+		end
+
+		HasteHookConn = task.spawn(function()
+			while Toggles.AntiHaste and Toggles.AntiHaste.Value do
+				pcall(function()
+					-- 1) Workspace entity: Haste / haste → haste_disabled
+					local function disableEnt(obj)
+						if not obj or not obj.Parent then return end
+						local ln = string.lower(obj.Name)
+						if ln:find("haste") and not ln:find("disabled") then
+							obj.Name = "haste_disabled"
+						end
+					end
+					disableEnt(workspace:FindFirstChild("Haste"))
+					disableEnt(workspace:FindFirstChild("HasteEntity"))
+					for _, c in ipairs(workspace:GetChildren()) do
+						local ln = string.lower(c.Name)
+						if ln:find("haste") and not ln:find("disabled") then
+							c.Name = "haste_disabled"
+						end
+					end
+					-- rooms
+					local rooms = workspace:FindFirstChild("CurrentRooms")
+					if rooms then
+						for _, d in ipairs(rooms:GetDescendants()) do
+							local ln = string.lower(d.Name)
+							if (ln == "haste" or ln:find("haste")) and not ln:find("disabled") then
+								if d:IsA("Model") or d:IsA("Folder") or d:IsA("BasePart") then
+									d.Name = "haste_disabled"
+								end
+							end
+						end
+					end
+
+					-- 2) Module Haste: rename + Destroy (kiểu Anti Dead / Shade_Disabled)
+					local folders = {
+						ReplicatedStorage:FindFirstChild("ClientModules"),
+						ReplicatedStorage:FindFirstChild("ModulesClient"),
+						ReplicatedStorage:FindFirstChild("Modules"),
+					}
+					for _, folder in ipairs(folders) do
+						if not folder then continue end
+						local em = folder:FindFirstChild("EntityModules") or folder:FindFirstChild("Entity")
+						local roots = { folder, em }
+						for _, root in ipairs(roots) do
+							if not root then continue end
+							for _, d in ipairs(root:GetDescendants()) do
+								local ln = string.lower(d.Name)
+								if ln == "haste" or (ln:find("haste") and not ln:find("disabled") and not ln:find("clock")) then
+									pcall(function()
+										d.Name = "haste_disabled"
+									end)
+									-- destroy module script nếu là ModuleScript / LocalScript
+									if d:IsA("ModuleScript") or d:IsA("LocalScript") then
+										pcall(function() d:Destroy() end)
+									end
+								end
+							end
+						end
+					end
+				end)
+				task.wait(0.35)
 			end
 		end)
 	end,
@@ -9071,13 +9072,31 @@ task.defer(function()
 		end
 	end)
 end)
-
 local AntiSallyConn = nil
+local SallyToyAlign = nil -- AlignPosition cleanup
+
+local function SallyToyCleanup()
+	if SallyToyAlign then
+		pcall(function()
+			if SallyToyAlign.Destroy then SallyToyAlign:Destroy() end
+		end)
+		SallyToyAlign = nil
+	end
+	-- xóa attachment / force cũ
+	pcall(function()
+		for _, inst in ipairs(workspace:GetDescendants()) do
+			if inst.Name == "LeafPowerForceDisable" or inst.Name == "LeafSallyAtt0" or inst.Name == "LeafSallyAtt1" then
+				inst:Destroy()
+			end
+		end
+	end)
+end
+
 BypassEntityBox:AddToggle("AntiSally", {
 	Text = "Anti Sally",
 	Default = false,
 	Risky = true,
-	Tooltip = "Chống Sally Entity|Bảo vệ|Cố gắng Làm Sally dưới Void",
+	Tooltip = "Rename sally_disabled; 2s còn trong 125 studs → Pivot -29999; SallyToy AlignPosition đầu +2.5",
 	Callback = function(Value)
 		if AntiSallyConn then
 			if typeof(AntiSallyConn) == "RBXScriptConnection" then
@@ -9087,99 +9106,127 @@ BypassEntityBox:AddToggle("AntiSally", {
 			end
 			AntiSallyConn = nil
 		end
+		SallyToyCleanup()
 		if not Value then return end
-		local t0 = nil
+
+		local firstSeen = nil
+
 		AntiSallyConn = RunService.Heartbeat:Connect(function()
 			if not (Toggles.AntiSally and Toggles.AntiSally.Value) then return end
+
 			local char = LocalPlayer.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart")
-			local clone = char and (char:FindFirstChild("CollisionClone") or char:FindFirstChild("Collision") or char:FindFirstChild("CollisionPart"))
+			local head = char and (char:FindFirstChild("Head") or root)
+			if not root or not head then return end
 
-			local sally = workspace:FindFirstChild("Sally") or workspace:FindFirstChild("SallyRig")
+			-- 1) Rename Sally → sally_disabled
+			local function markSally(obj)
+				if not obj or not obj.Parent then return end
+				local ln = string.lower(obj.Name)
+				if ln:find("sally") and not ln:find("disabled") and not ln:find("toy") then
+					obj.Name = "sally_disabled"
+				end
+			end
+			markSally(workspace:FindFirstChild("Sally"))
+			markSally(workspace:FindFirstChild("SallyRig"))
+			markSally(workspace:FindFirstChild("SallyMoving"))
+			for _, c in ipairs(workspace:GetChildren()) do
+				local ln = string.lower(c.Name)
+				if ln:find("sally") and not ln:find("disabled") and not ln:find("toy") then
+					c.Name = "sally_disabled"
+				end
+			end
+
+			-- tìm sally (kể cả đã rename)
+			local sally = workspace:FindFirstChild("sally_disabled")
+				or workspace:FindFirstChild("Sally")
+				or workspace:FindFirstChild("SallyRig")
 			if not sally then
 				for _, c in ipairs(workspace:GetChildren()) do
-					if typeof(c.Name) == "string" and string.lower(c.Name):find("sally") then
+					local ln = string.lower(c.Name)
+					if ln:find("sally") and not ln:find("toy") then
 						sally = c
 						break
 					end
 				end
 			end
-			if not sally then
-				t0 = nil
-				return
-			end
-			if not t0 then t0 = tick() end
 
-			if clone and clone:IsA("BasePart") then
-				pcall(function()
-					clone.CFrame = CFrame.new(clone.Position.X, -199, clone.Position.Z)
-				end)
-			end
-
-			local hum = sally:FindFirstChildOfClass("Humanoid")
-			local hrp = sally:FindFirstChild("HumanoidRootPart") or sally.PrimaryPart or sally:FindFirstChildWhichIsA("BasePart")
-
-			if hum then
-				pcall(function()
-					hum:ChangeState(Enum.HumanoidStateType.Dead)
-					hum.Health = 0
-				end)
-			else
-				pcall(function()
-					for _, p in ipairs(sally:GetDescendants()) do
-						if p:IsA("BasePart") then
-							p.CanCollide = false
-							p.CanTouch = false
+			if sally then
+				local sp = sally.PrimaryPart or sally:FindFirstChild("HumanoidRootPart") or sally:FindFirstChildWhichIsA("BasePart")
+				if sp then
+					local dist = (sp.Position - root.Position).Magnitude
+					if dist <= 125 then
+						if not firstSeen then firstSeen = tick() end
+						-- sau 2s vẫn trong 125 → Pivot -29999 mỗi frame
+						if tick() - firstSeen >= 2 then
+							pcall(function()
+								if sally.PivotTo then
+									sally:PivotTo(CFrame.new(sp.Position.X, -29999, sp.Position.Z))
+								else
+									sp.CFrame = CFrame.new(sp.Position.X, -29999, sp.Position.Z)
+									sp.AssemblyLinearVelocity = Vector3.zero
+								end
+							end)
 						end
+					else
+						firstSeen = nil
 					end
-				end)
-				local hasNet = false
-				pcall(function()
-					if hrp and isnetworkowner and isnetworkowner(hrp) then hasNet = true end
-				end)
-				if hasNet and hrp then
-					pcall(function()
-						if sally.PivotTo then
-							sally:PivotTo(CFrame.new(hrp.Position.X, -12999, hrp.Position.Z))
-						else
-							hrp.CFrame = CFrame.new(hrp.Position.X, -12999, hrp.Position.Z)
-						end
-					end)
-				elseif hrp then
-					pcall(function()
-						if sethiddenproperty then
-							sethiddenproperty(LocalPlayer, "SimulationRadius", 500)
-							sethiddenproperty(LocalPlayer, "MaxSimulationRadius", 500)
-						end
-						if setsimulationradius then setsimulationradius(500) end
-						if sally.PivotTo then
-							sally:PivotTo(CFrame.new(hrp.Position.X, -800, hrp.Position.Z))
-						else
-							hrp.CFrame = CFrame.new(hrp.Position.X, -800, hrp.Position.Z)
-						end
-					end)
+				end
+			else
+				firstSeen = nil
+			end
+
+			-- 2) Sally Toy → AlignPosition bám đầu +2.5
+			local toy = char:FindFirstChild("SallyToy")
+				or LocalPlayer.Backpack:FindFirstChild("SallyToy")
+				or workspace:FindFirstChild("SallyToy")
+			if not toy then
+				for _, t in ipairs(char:GetChildren()) do
+					if t:IsA("Tool") and string.lower(t.Name):find("sally") then toy = t break end
+				end
+			end
+			if not toy then
+				for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+					if t:IsA("Tool") and string.lower(t.Name):find("sally") then toy = t break end
 				end
 			end
 
-			if t0 and tick() - t0 >= 3 then
-				local still = false
-				local p = sally.PrimaryPart or sally:FindFirstChildWhichIsA("BasePart")
-				if p and root and (p.Position - root.Position).Magnitude < 80 then
-					still = true
-				end
-				if p and p.Position.Y < -50 then
-					if Notify then Notify("Anti Sally: thành công!", 3) end
-					t0 = nil
-				elseif still then
-					if Notify then Notify("Anti Sally: thất bại!", 3) end
-					t0 = tick()
-				else
-					t0 = nil
+			if toy then
+				local part = toy:IsA("BasePart") and toy
+					or toy:FindFirstChild("Handle")
+					or toy:FindFirstChildWhichIsA("BasePart")
+				if part then
+					-- cleanup cũ nếu part đổi
+					if not part:FindFirstChild("LeafPowerForceDisable") then
+						SallyToyCleanup()
+						local att0 = Instance.new("Attachment")
+						att0.Name = "LeafSallyAtt0"
+						att0.Parent = part
+						local att1 = Instance.new("Attachment")
+						att1.Name = "LeafSallyAtt1"
+						att1.Parent = head
+						local ap = Instance.new("AlignPosition")
+						ap.Name = "LeafPowerForceDisable"
+						ap.Attachment0 = att0
+						ap.Attachment1 = att1
+						ap.Mode = Enum.PositionAlignmentMode.TwoAttachment
+						ap.Responsiveness = 200
+						ap.MaxForce = 1000000
+						ap.MaxVelocity = 1000
+						ap.RigidityEnabled = true
+						ap.Parent = part
+						SallyToyAlign = ap
+					end
+					-- mỗi frame: mục tiêu đầu + 2.5 (TwoAttachment dùng att1 offset)
+					local att1 = head:FindFirstChild("LeafSallyAtt1")
+					if att1 then
+						att1.Position = Vector3.new(0, 2.5, 0) -- local offset trên Head
+					end
 				end
 			end
 		end)
 	end,
-
+})
 PlayerColor = Color3.fromRGB(150, 150, 150)
 ESPBox:AddToggle('Player', {
 Text = "Player",
