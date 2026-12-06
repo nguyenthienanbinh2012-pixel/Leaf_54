@@ -81,9 +81,6 @@ if Library.UpdateColorsUsingRegistry then
 elseif Library.UpdateColors then
 	Library:UpdateColors()
 end
-pcall(function()
-	Library:SetDPIScale(100)
-end)
 local ThemeManager, SaveManager
 pcall(function() ThemeManager = loadstring(game:HttpGet(repo .. 'addons/ThemeManager.lua'))() end)
 pcall(function() SaveManager = loadstring(game:HttpGet(repo .. 'addons/SaveManager.lua'))() end)
@@ -172,6 +169,14 @@ local pos = Library.KeybindFrame.Position
 getgenv().LeafHub_KeybindPos = { pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset }
 end))
 end
+task.defer(function()
+	task.wait()
+	pcall(function()
+		if Library.SetDPIScale then
+			Library:SetDPIScale(95)
+		end
+	end)
+end)
 local Notifying = "Library"
 local PlaySound = true
 local function Notify(txt, duration)
@@ -2045,8 +2050,6 @@ local SubFloors = Tabs.Floor:AddSubTab("Floors", "building")
 local SubExploit = Tabs.Floor:AddSubTab("Exploit", "biohazard")
 local SubSpawn = Tabs.Floor:AddSubTab("Spawn", "rbxassetid://11287256504")
 -- ===== SPAWN SUBTAB (client-only) =====
-local SubSpawn = Tabs.Floor:AddSubTab("Spawn", "rbxassetid://11287256504")
-
 local SpawnEntityBox = SubSpawn:AddLeftGroupbox("Entities", "ghost")
 local SpawnItemBox = SubSpawn:AddRightGroupbox("Items", "package")
 
