@@ -2043,6 +2043,418 @@ local PlayerBox = Tabs.Main:AddLeftGroupbox('Body','person-standing')
 local GameBox = Tabs.Main:AddLeftGroupbox('Game Management','gamepad-2')
 local SubFloors = Tabs.Floor:AddSubTab("Floors", "building")
 local SubExploit = Tabs.Floor:AddSubTab("Exploit", "biohazard")
+local SubSpawn = Tabs.Floor:AddSubTab("Spawn", "rbxassetid://11287256504")
+-- ===== SPAWN SUBTAB (client-only) =====
+local SubSpawn = Tabs.Floor:AddSubTab("Spawn", "rbxassetid://11287256504")
+
+local SpawnEntityBox = SubSpawn:AddLeftGroupbox("Entities", "ghost")
+local SpawnItemBox = SubSpawn:AddRightGroupbox("Items", "package")
+
+local LeafEntityCreator = nil
+local function LeafGetEntityCreator()
+	if LeafEntityCreator then return LeafEntityCreator end
+	local ok, mod = pcall(function()
+		return loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/Utilities/main/Doors%20Entity%20Spawner/Source.lua"))()
+	end)
+	if ok and mod then
+		LeafEntityCreator = mod
+		return mod
+	end
+	if Notify then Notify("Entity Spawner load fail", 4) end
+	return nil
+end
+
+local function LeafMainGame()
+	local ui = LocalPlayer.PlayerGui:FindFirstChild("MainUI")
+	local init = ui and ui:FindFirstChild("Initiator")
+	return init and init:FindFirstChild("Main_Game")
+end
+
+local function LeafCurrentRoom()
+	local rooms = workspace:FindFirstChild("CurrentRooms")
+	if not rooms then return nil end
+	local n = LocalPlayer:GetAttribute("CurrentRoom") or (LatestRoom and LatestRoom.Value)
+	return rooms:FindFirstChild(tostring(n)) or rooms:FindFirstChild(tostring(game.ReplicatedStorage.GameData.LatestRoom.Value))
+end
+
+local function LeafTagClient(inst)
+	if not inst then return end
+	pcall(function()
+		inst:SetAttribute("LeafClientSpawn", true)
+		inst:SetAttribute("LeafFakeItem", true)
+	end)
+end
+
+-- ===== Spawn A-60 (1 click) =====
+SpawnEntityBox:AddButton({
+	Text = "Spawn A-60",
+	Func = function()
+		local Creator = LeafGetEntityCreator()
+		if not Creator then return end
+		local entity = Creator.createEntity({
+			CustomName = "A-60",
+			Model = "rbxassetid://11367941314",
+			Speed = 290,
+			DelayTime = 3.2,
+			HeightOffset = 0,
+			CanKill = false,
+			KillRange = 40,
+			BreakLights = true,
+			FlickerLights = { true, 2 },
+			Cycles = { Min = 1, Max = 1, WaitTime = 1 },
+			CamShake = { true, { 4, 18, 0.1, 1 }, 90 },
+			Jumpscare = { false, {} },
+			CustomDialog = { "A-60 (client)" },
+		})
+		Creator.runEntity(entity)
+		if Notify then Notify("Spawned A-60 (client)", 3) end
+	end,
+})
+
+-- ===== Spawn A-60 HardCode [Kill] — chữ đỏ + double-click =====
+local A60HardLast = 0
+SpawnEntityBox:AddButton({
+	Text = "Spawn A-60 HardCode[Kill]",
+	Func = function()
+		local now = tick()
+		if now - A60HardLast > 1.3 then
+			A60HardLast = now
+			if Notify then Notify("Bạn chắc chắn? Bấm lần 2 để spawn A-60 HardCode", 2) end
+			return
+		end
+		A60HardLast = 0
+
+		local Creator = LeafGetEntityCreator()
+		if not Creator then return end
+		local entity = Creator.createEntity({
+			CustomName = "A-60 Hard",
+			Model = "rbxassetid://11367941314",
+			Speed = 380,
+			DelayTime = 2.5,
+			HeightOffset = 0,
+			CanKill = true,
+			KillRange = 55,
+			BreakLights = true,
+			FlickerLights = { true, 3 },
+			Cycles = { Min = 3, Max = 5, WaitTime = 1.2 },
+			CamShake = { true, { 7, 22, 0.08, 1.4 }, 120 },
+			Jumpscare = {
+				true,
+				{
+					Image1 = "rbxassetid://11287256504",
+					Image2 = "rbxassetid://11287256504",
+					Shake = true,
+					Sound1 = { 10483790459, { Volume = 0.8 } },
+					Sound2 = { 10483837590, { Volume = 1 } },
+					Flashing = { true, Color3.fromRGB(255, 40, 40) },
+					Tease = { true, Min = 2, Max = 4 },
+				},
+			},
+			CustomDialog = { "A-60 HardCode (client kill)" },
+		})
+		Creator.runEntity(entity)
+		if Notify then Notify("A-60 HardCode spawned (client)", 3) end
+	end,
+})
+task.defer(function()
+	task.wait(0.5)
+	pcall(function()
+		for _, d in ipairs(game:GetService("CoreGui"):GetDescendants()) do
+			if d:IsA("TextLabel") and d.Text == "Spawn A-60 HardCode[Kill]" then
+				d.RichText = true
+				d.Text = '<font color="rgb(255,40,40)">Spawn A-60 HardCode[Kill]</font>'
+				break
+			end
+		end
+	end)
+end)
+
+-- ===== Depth / Eyes / Screech / Timothy =====
+SpawnEntityBox:AddButton({
+	Text = "Spawn Depth",
+	Func = function()
+		-- Depth ≈ Glitch module (client)
+		pcall(function()
+			local mg = LeafMainGame()
+			local room = LeafCurrentRoom()
+			if not mg or not room then error("no room") end
+			require(ReplicatedStorage.ClientModules.EntityModules.Glitch).stuff(require(mg), room)
+		end)
+		if Notify then Notify("Spawn Depth", 3) end
+	end,
+})
+
+SpawnEntityBox:AddButton({
+	Text = "Spawn Eyes",
+	Func = function()
+		pcall(function()
+			local EntitySpawner = loadstring(game:HttpGet("https://raw.githubusercontent.com/dreadmania/Scripts/main/Spawner_V2.lua"))()
+			EntitySpawner:Spawn("Eyes", { Damage = 0, Speed = 160, Time = 3 })
+		end)
+		if Notify then Notify("Spawn Eyes (client)", 3) end
+	end,
+})
+
+SpawnEntityBox:AddButton({
+	Text = "Spawn Screech",
+	Func = function()
+		pcall(function()
+			local mg = LeafMainGame()
+			local room = LeafCurrentRoom()
+			local mod = LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game.RemoteListener.Modules.Screech
+				or game.StarterGui.MainUI.Initiator.Main_Game.RemoteListener.Modules.Screech
+			require(mod)(require(mg), room)
+		end)
+		if Notify then Notify("Spawn Screech (client)", 3) end
+	end,
+})
+
+SpawnEntityBox:AddButton({
+	Text = "Spawn Timothy",
+	Func = function()
+		pcall(function()
+			local a = LeafMainGame()
+			local rooms = workspace.CurrentRooms
+			local drawer = rooms["0"] and rooms["0"]:FindFirstChild("Assets")
+			drawer = drawer and drawer:FindFirstChild("Dresser")
+			drawer = drawer and drawer:FindFirstChild("DrawerContainer")
+			if not drawer then
+				for _, d in ipairs(rooms:GetDescendants()) do
+					if d.Name == "DrawerContainer" then drawer = d break end
+				end
+			end
+			require(a.RemoteListener.Modules.SpiderJumpscare)(require(a), drawer, 0.2)
+		end)
+		if Notify then Notify("Spawn Timothy (client)", 3) end
+	end,
+})
+
+-- Label xanh lam
+SpawnEntityBox:AddLabel(
+	'<font color="rgb(80,180,255)">Các spawn / item chỉ ảo phía client — server & người khác không thấy. Crucifix chỉ hoạt động với Entity Ảo do mình sinh ra!</font>',
+	true
+)
+
+-- ===== Give items (client tools + attribute) =====
+local function LeafGiveFromUrl(url, name)
+	local ok, err = pcall(function()
+		loadstring(game:HttpGet(url))()
+	end)
+	task.defer(function()
+		task.wait(0.4)
+		for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+			if t:IsA("Tool") then LeafTagClient(t) end
+		end
+		local c = LocalPlayer.Character
+		if c then
+			for _, t in ipairs(c:GetChildren()) do
+				if t:IsA("Tool") then LeafTagClient(t) end
+			end
+		end
+	end)
+	if Notify then
+		Notify((ok and "Give " or "Fail ") .. (name or "") .. (ok and " (client)" or (": " .. tostring(err))), 3)
+	end
+end
+
+SpawnItemBox:AddButton({
+	Text = "Give Crucifix",
+	Func = function()
+		pcall(function()
+			loadstring(game:HttpGet("https://raw.githubusercontent.com/Fazedrab/Utilities-1/main/Crucifix"))()
+		end)
+		task.defer(function()
+			task.wait(0.5)
+			for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+				if t:IsA("Tool") and string.lower(t.Name):find("crucifix") then
+					LeafTagClient(t)
+					t:SetAttribute("LeafFakeCrucifix", true)
+				end
+			end
+		end)
+		if Notify then Notify("Give Crucifix Success!", 3) end
+	end,
+})
+
+SpawnItemBox:AddButton({
+	Text = "Give Devil's Crucifix",
+	Func = function()
+		LeafGiveFromUrl("https://pastebin.com/raw/0uiXgttf", "Devil's Crucifix")
+		task.defer(function()
+			task.wait(0.5)
+			for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+				if t:IsA("Tool") then t:SetAttribute("LeafFakeCrucifix", true) LeafTagClient(t) end
+			end
+		end)
+	end,
+})
+
+SpawnItemBox:AddButton({
+	Text = "Give Among Us Crucifix",
+	Func = function()
+		LeafGiveFromUrl("https://pastebin.com/raw/jE1CawS0", "Among Us Crucifix")
+		task.defer(function()
+			task.wait(0.5)
+			for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+				if t:IsA("Tool") then t:SetAttribute("LeafFakeCrucifix", true) LeafTagClient(t) end
+			end
+		end)
+	end,
+})
+
+SpawnItemBox:AddButton({
+	Text = "Give Halloween Crucifix",
+	Func = function()
+		LeafGiveFromUrl("https://raw.githubusercontent.com/Mye123/MyeWareHub/main/Halloween%20Crucifix", "Halloween Crucifix")
+		task.defer(function()
+			task.wait(0.5)
+			for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+				if t:IsA("Tool") then t:SetAttribute("LeafFakeCrucifix", true) LeafTagClient(t) end
+			end
+		end)
+	end,
+})
+
+SpawnItemBox:AddButton({
+	Text = "Give Flashlight",
+	Func = function()
+		pcall(function()
+			local shadow = game:GetObjects("rbxassetid://6219027765")[1]
+			shadow.Name = "Flashlight"
+			LeafTagClient(shadow)
+			shadow:SetAttribute("LeafFakeItem", true)
+			shadow.Parent = LocalPlayer.Backpack
+		end)
+		if Notify then Notify("Flashlight (client)", 3) end
+	end,
+})
+
+SpawnItemBox:AddButton({
+	Text = "Give Candle",
+	Func = function()
+		pcall(function()
+			local candle = game:GetObjects("rbxassetid://8249489496")[1]
+			candle.Name = "Candle"
+			LeafTagClient(candle)
+			candle:SetAttribute("LeafFakeItem", true)
+			candle.Parent = LocalPlayer.Backpack
+		end)
+		if Notify then Notify("Candle (client)", 3) end
+	end,
+})
+
+-- Infinite Crucifix [Client] — chỉ tool có LeafFakeCrucifix
+local InfFakeCrucConn = nil
+SpawnItemBox:AddToggle("InfiniteCrucifixClient", {
+	Text = "infinite Crucifix[Client]",
+	Default = false,
+	Risky = true,
+	Tooltip = "Vô hạn thánh giá ẢO phía client — không tác dụng với thánh giá thật server",
+	Callback = function(Value)
+		if InfFakeCrucConn then
+			InfFakeCrucConn:Disconnect()
+			InfFakeCrucConn = nil
+		end
+		if not Value then return end
+		local hadFake = false
+		InfFakeCrucConn = LocalPlayer.Backpack.ChildRemoved:Connect(function(child)
+			if not (Toggles.InfiniteCrucifixClient and Toggles.InfiniteCrucifixClient.Value) then return end
+			if not child:IsA("Tool") then return end
+			-- chỉ hồi crucifix ẢO
+			if child:GetAttribute("LeafFakeCrucifix") ~= true and child:GetAttribute("LeafClientSpawn") ~= true then
+				return
+			end
+			if not string.lower(child.Name):find("crucifix") and not string.lower(child.Name):find("cross") then
+				-- vẫn cho qua nếu đã tag fake
+				if child:GetAttribute("LeafFakeCrucifix") ~= true then return end
+			end
+			task.delay(0.25, function()
+				if not (Toggles.InfiniteCrucifixClient and Toggles.InfiniteCrucifixClient.Value) then return end
+				-- tránh spam: chỉ 1 tool fake cùng lúc
+				for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+					if t:IsA("Tool") and t:GetAttribute("LeafFakeCrucifix") then return end
+				end
+				local c = LocalPlayer.Character
+				if c then
+					for _, t in ipairs(c:GetChildren()) do
+						if t:IsA("Tool") and t:GetAttribute("LeafFakeCrucifix") then return end
+					end
+				end
+				pcall(function()
+					loadstring(game:HttpGet("https://raw.githubusercontent.com/Fazedrab/Utilities-1/main/Crucifix"))()
+				end)
+				task.wait(0.35)
+				for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+					if t:IsA("Tool") and not t:GetAttribute("LeafFakeCrucifix") then
+						-- tag tool mới nhất trông như crucifix
+						if string.lower(t.Name):find("crucifix") or string.lower(t.Name):find("cross") or true then
+							t:SetAttribute("LeafFakeCrucifix", true)
+							LeafTagClient(t)
+							break
+						end
+					end
+				end
+			end)
+		end)
+		-- Character tool removed (khi cầm dùng)
+		local function hookChar(char)
+			char.ChildRemoved:Connect(function(child)
+				if child:IsA("Tool") and (child:GetAttribute("LeafFakeCrucifix") or child:GetAttribute("LeafClientSpawn")) then
+					-- fire same as backpack
+					pcall(function()
+						LocalPlayer.Backpack.ChildRemoved:Fire(child) -- có thể không fire được; fallback delay
+					end)
+					task.delay(0.25, function()
+						if not (Toggles.InfiniteCrucifixClient and Toggles.InfiniteCrucifixClient.Value) then return end
+						pcall(function()
+							loadstring(game:HttpGet("https://raw.githubusercontent.com/Fazedrab/Utilities-1/main/Crucifix"))()
+						end)
+						task.wait(0.35)
+						for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+							if t:IsA("Tool") then
+								t:SetAttribute("LeafFakeCrucifix", true)
+								LeafTagClient(t)
+								break
+							end
+						end
+					end)
+				end
+			end)
+		end
+		if LocalPlayer.Character then hookChar(LocalPlayer.Character) end
+		LocalPlayer.CharacterAdded:Connect(hookChar)
+	end,
+})
+task.defer(function()
+	task.wait(0.5)
+	pcall(function()
+		local t = Toggles.InfiniteCrucifixClient
+		if not t then return end
+		local lbl = t.TextLabel or (t.Object and t.Object:FindFirstChildWhichIsA("TextLabel", true))
+		if lbl then
+			lbl.RichText = true
+			lbl.Text = '<font color="rgb(255,40,40)">infinite Crucifix[Client]</font>'
+		end
+	end)
+end)
+
+SpawnItemBox:AddButton({
+	Text = "Delete Item Client",
+	Func = function()
+		local bp = LocalPlayer.Backpack
+		local tool = bp:FindFirstChildWhichIsA("Tool")
+		if not tool and LocalPlayer.Character then
+			tool = LocalPlayer.Character:FindFirstChildWhichIsA("Tool")
+		end
+		if tool then
+			local name = tool.Name
+			tool:Destroy()
+			if Notify then Notify("Deleted client tool: " .. name, 3) end
+		else
+			if Notify then Notify("Không có Tool trong kho", 3) end
+		end
+	end,
+})
 
 local HotelFloor = SubFloors:AddLeftGroupbox("Hotel", "hotel")
 local MinesFloor = SubFloors:AddRightGroupbox("Mines", "pickaxe")
