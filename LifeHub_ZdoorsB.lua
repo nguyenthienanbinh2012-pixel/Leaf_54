@@ -6068,9 +6068,8 @@ Default = false
 })
 if UserInputService.KeyboardEnabled then
 local d = false
-table.insert(Connections, UserInputService.JumpRequest:Connect(function()
-if Toggles.InfJump.Value and not d and LocalPlayer.Character then
-d = true
+table.insert(Connections, UserInputService.JumpRequest:Connect(function()t d and LocalPlayer.Character then
+if LeafT("InfJump") and not d = true
 LocalPlayer.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping, true)
 task.wait(0.1)
 d = false
@@ -6081,7 +6080,7 @@ table.insert(Connections, LocalPlayer.CharacterAdded:Connect(function()
 task.wait(1)
 if LocalPlayer.PlayerGui.MainUI.MainFrame.MobileButtons:FindFirstChild("JumpButton") then
 table.insert(Connections, LocalPlayer.PlayerGui.MainUI.MainFrame.MobileButtons.JumpButton.MouseButton1Click:Connect(function()
-if Toggles.InfJump.Value and LocalPlayer.Character then
+if LeafT("InfJump") and LocalPlayer
 LocalPlayer.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping, true)
 end
 end))
@@ -6089,7 +6088,7 @@ end
 end))
 if LocalPlayer.PlayerGui.MainUI.MainFrame.MobileButtons:FindFirstChild("JumpButton") then
 table.insert(Connections, LocalPlayer.PlayerGui.MainUI.MainFrame.MobileButtons.JumpButton.MouseButton1Click:Connect(function()
-if Toggles.InfJump.Value and LocalPlayer.Character then
+if LeafT("InfJump") and LocalPlayer
 LocalPlayer.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping, true)
 end
 end))
@@ -10951,7 +10950,7 @@ end
 end
 end
 end
-if Toggles.AntiCheatMani.Value and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+if LeafT("AntiCheatMani") and
 if Options.AntiCheatManiMethod.Value == "Velocity" then
 if not (Toggles.NoClip and Toggles.NoClip.Value) then
 Toggles.NoClip:SetValue(true)
@@ -11024,7 +11023,7 @@ end
 end
 end))
 table.insert(Connections, RunService.RenderStepped:Connect(function()
-if Toggles.AutoRooms.Value then
+if LeafT("AutoRooms") then
 if IsMoving then return end
 if Toggles.IgnoreA60.Value and not Toggles.Godmode.Value then
 Toggles.Godmode:SetValue(true)
