@@ -7804,6 +7804,149 @@ Text = "Choose to Notify",
 Callback = function(Value)
 end,
 })
+-- ===== Show Distance Entity =====
+local DistEntityGui = nil
+local DistEntityConn = nil
+
+local DIST_DANGER = { -- dòng đỏ (mạnh)
+	RushMoving = "Rush", AmbushMoving = "Ambush", A60 = "A-60", A120 = "A-120",
+	GlitchRush = "Glitch Rush", GlitchAmbush = "Glitch Ambush",
+	BackdoorRush = "Blitz", SeekMoving = "Seek", FigureRig = "Figure",
+	FigureRagdoll = "Figure", Figure = "Figure", JeffTheKiller = "Jeff",
+}
+local DIST_SOFT = { -- dòng xanh (yếu hơn)
+	Eyes = "Eyes", Lookman = "Lookman", Screech = "Screech", Snare = "Snare",
+	Sally = "Sally", GloomEgg = "GloomEgg",
+}
+
+local function LeafDistEntity_EnsureGui()
+	if DistEntityGui and DistEntityGui.Parent then return DistEntityGui end
+	local pg = LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui")
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "LeafDistEntity"
+	sg.ResetOnSpawn = false
+	sg.IgnoreGuiInset = true
+	sg.Parent = pg
+
+	local holder = Instance.new("Frame")
+	holder.Name = "Holder"
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 0)
+	holder.Position = UDim2.new(0.5, 0, 0, 12)
+	holder.AnchorPoint = Vector2.new(0.5, 0)
+	holder.AutomaticSize = Enum.AutomaticSize.Y
+	holder.Parent = sg
+
+	local lay = Instance.new("UIListLayout")
+	lay.FillDirection = Enum.FillDirection.Vertical
+	lay.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	lay.Padding = UDim.new(0, 2)
+	lay.Parent = holder
+
+	DistEntityGui = sg
+	return sg
+end
+
+local function LeafDistEntity_MakeLabel(text, danger, textSize)
+	local lbl = Instance.new("TextLabel")
+	lbl.BackgroundTransparency = 1
+	lbl.Size = UDim2.fromOffset(400, textSize + 8)
+	lbl.Font = Enum.Font.Cartoon
+	lbl.TextSize = textSize
+	lbl.Text = text
+	lbl.TextColor3 = danger and Color3.fromRGB(255, 45, 45) or Color3.fromRGB(50, 255, 120)
+	lbl.TextStrokeTransparency = 0
+	lbl.TextStrokeColor3 = Color3.new(1, 1, 1)
+	lbl.TextXAlignment = Enum.TextXAlignment.Center
+	-- bóng nhẹ
+	local s = Instance.new("UIStroke")
+	s.Thickness = 1.2
+	s.Color = Color3.new(1, 1, 1)
+	s.Parent = lbl
+	return lbl
+end
+
+NotifyBox:AddToggle("ShowDistanceEntity", {
+	Text = "Show Distance Entity",
+	Default = false,
+	Tooltip = "Hiển thị Đo khoảng cách Entity",
+	Callback = function(Value)
+		if DistEntityConn then DistEntityConn:Disconnect() DistEntityConn = nil end
+		if DistEntityGui then DistEntityGui:Destroy() DistEntityGui = nil end
+		if not Value then return end
+
+		local sg = LeafDistEntity_EnsureGui()
+		local holder = sg:FindFirstChild("Holder")
+
+		DistEntityConn = RunService.RenderStepped:Connect(function()
+			if not (Toggles.ShowDistanceEntity and Toggles.ShowDistanceEntity.Value) then return end
+			local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+			if not holder then return end
+			for _, c in ipairs(holder:GetChildren()) do
+				if c:IsA("TextLabel") then c:Destroy() end
+			end
+			local size = (Options.DistanceEntityTextSize and Options.DistanceEntityTextSize.Value) or 22
+			if not root then
+				LeafDistEntity_MakeLabel("Thực thể:0", true, size).Parent = holder
+				return
+			end
+
+			local rows = {}
+			local function push(name, dist, danger)
+				table.insert(rows, { name = name, dist = dist, danger = danger })
+			end
+
+			for _, v in ipairs(workspace:GetChildren()) do
+				local dn = DIST_DANGER[v.Name]
+				local sn = DIST_SOFT[v.Name]
+				local part = v:IsA("Model") and (v.PrimaryPart or v:FindFirstChild("HumanoidRootPart") or v:FindFirstChildWhichIsA("BasePart"))
+				if not part and v:IsA("BasePart") then part = v end
+				if part and (dn or sn) then
+					local d = (part.Position - root.Position).Magnitude
+					push(dn or sn, d, dn ~= nil)
+				end
+			end
+			-- rooms soft entities
+			local rooms = workspace:FindFirstChild("CurrentRooms")
+			if rooms then
+				for _, d in ipairs(rooms:GetDescendants()) do
+					if d:IsA("Model") then
+						local sn = DIST_SOFT[d.Name] or DIST_DANGER[d.Name]
+						if sn then
+							local p = d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart")
+							if p then
+								push(sn, (p.Position - root.Position).Magnitude, DIST_DANGER[d.Name] ~= nil)
+							end
+						end
+					end
+				end
+			end
+
+			table.sort(rows, function(a, b) return a.dist < b.dist end)
+			if #rows == 0 then
+				LeafDistEntity_MakeLabel("Thực thể:0", true, size).Parent = holder
+			else
+				for i = 1, math.min(3, #rows) do
+					local r = rows[i]
+					local meters = math.floor(r.dist + 0.5)
+					LeafDistEntity_MakeLabel(
+						string.format("Thực thể:%s[%dm]", r.name, meters),
+						r.danger,
+						size
+					).Parent = holder
+				end
+			end
+		end)
+	end,
+})
+
+NotifyBox:AddSlider("DistanceEntityTextSize", {
+	Text = "Distance Entity Text Size",
+	Default = 22,
+	Min = 14,
+	Max = 45,
+	Rounding = 0,
+})
 NotifyBox:AddToggle('NotifySpawn',{
 Text = "Notify Entity",
 Default = false,
