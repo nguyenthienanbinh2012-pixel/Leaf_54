@@ -10810,7 +10810,7 @@ end
 end
 if Toggles.AntiCheatMani.Value and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
 if Options.AntiCheatManiMethod.Value == "Velocity" then
-if not Toggles.NoClip.Value then
+if not (Toggles.NoClip and Toggles.NoClip.Value) then
 Toggles.NoClip:SetValue(true)
 end
 local BodyVelocity = LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityMani") or Instance.new("BodyVelocity", LocalPlayer.Character.HumanoidRootPart)
@@ -10894,7 +10894,7 @@ local ShouldHide = false
 if DangerousEntity and DangerousEntity.PrimaryPart and DangerousEntity.PrimaryPart.Position.Y > -4 then
 ShouldHide = true
 elseif A60 and A60.PrimaryPart and A60.PrimaryPart.Position.Y > -4 then
-if not Toggles.IgnoreA60.Value then
+if not (Toggles.IgnoreA60 and Toggles.IgnoreA60.Value) then
 ShouldHide = true
 end
 end
