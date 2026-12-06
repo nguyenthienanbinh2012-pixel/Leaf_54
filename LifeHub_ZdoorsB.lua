@@ -3796,7 +3796,7 @@ ReachBox:AddToggle("PromptClip", {
 				if not v:GetAttribute("LOS_Old") then
 					v:SetAttribute("LOS_Old", v.RequiresLineOfSight)
 				end
-				v.RequiresLineOfSight = Value and false or (v:GetAttribute("LOS_Old") \~= false)
+				v.RequiresLineOfSight = Value and false or (v:GetAttribute("LOS_Old") ~= false)
 			end
 		end
 	end,
@@ -3941,73 +3941,149 @@ end
 end
 end
 })
-local RemoveObstaclesC_Store = {} -- [part] = {CanCollide, Parent?}
-local RemoveObstaclesC_Conn = nil
+-- ===== No Barriers Crouch (ít lag, không đụng sàn) =====
+local NoBarriersCrouch_Store = {} -- [part] = oldCanCollide
+local NoBarriersCrouch_Conn = nil
+local NoBarriersCrouch_Scan = 0
+
+local function NoBarriersCrouch_Restore()
+	for part, old in pairs(NoBarriersCrouch_Store) do
+		pcall(function()
+			if part and part.Parent then
+				part.CanCollide = old
+			end
+		end)
+	end
+	table.clear(NoBarriersCrouch_Store)
+end
+
+-- Chỉ barrier crouch thật — không GetDescendants toàn map mỗi frame
+local function NoBarriersIsCrouchBarrier(p)
+	if not p:IsA("BasePart") then return false end
+	local n = string.lower(p.Name)
+
+	-- chặn sàn / nền
+	if n == "baseplate" or n == "terrain" or n == "ground" then return false end
+	if n:find("floor") or n:find("ceiling") then return false end
+	if n:find("wall") and not n:find("crouch") then return false end
+	-- part quá rộng + mỏng = sàn
+	if p.Size.Y <= 1.25 and (p.Size.X >= 8 or p.Size.Z >= 8) then return false end
+
+	-- Attribute
+	if p:GetAttribute("RequiresCrouch") == true then return true end
+	if p:GetAttribute("Crouch") == true then return true end
+	if p:GetAttribute("MustCrouch") == true then return true end
+
+	-- Tên rõ (không "low" / "duct" chung)
+	if n:find("crouch") or n:find("crawlspace") or n:find("mustcrouch")
+		or n:find("crouchbarrier") or n:find("crouchpart") or n:find("crouchblock") then
+		return true
+	end
+
+	-- Prompt / GUI trên CHÍNH part + con trực tiếp (không sâu tree)
+	local function checkInst(d)
+		if d:IsA("ProximityPrompt") then
+			local kn = tostring(d.KeyboardKeyCode)
+			local txt = (tostring(d.ObjectText) .. " " .. tostring(d.ActionText)):lower()
+			if kn:find("KeyCode%.C") or txt:find("crouch") then return true end
+		elseif d:IsA("TextLabel") or d:IsA("TextButton") then
+			local tx = string.lower(d.Text or "")
+			if tx == "c" or tx:find("%[c%]") or tx:find("crouch") then return true end
+		end
+		return false
+	end
+	if checkInst(p) then return true end
+	for _, c in ipairs(p:GetChildren()) do
+		if checkInst(c) then return true end
+		-- 1 lớp con (Billboard)
+		if c:IsA("BillboardGui") or c:IsA("SurfaceGui") then
+			for _, t in ipairs(c:GetChildren()) do
+				if checkInst(t) then return true end
+			end
+		end
+	end
+
+	return false
+end
 
 TargetBox:AddToggle("RemoveObstaclesC", {
-	Text = "Remove Obstacles C",
+	Text = "No Barriers Crouch",
 	Default = false,
-	Tooltip = "Tạm Thời Xoá Bỏ Part phải ngồi,Ẩn",
+	Tooltip = "Xoá va chạm của part ngồi",
 	Callback = function(Value)
-		if RemoveObstaclesC_Conn then
-			task.cancel(RemoveObstaclesC_Conn)
-			RemoveObstaclesC_Conn = nil
+		if NoBarriersCrouch_Conn then
+			task.cancel(NoBarriersCrouch_Conn)
+			NoBarriersCrouch_Conn = nil
 		end
 		if not Value then
-			-- khôi phục
-			for part, data in pairs(RemoveObstaclesC_Store) do
-				pcall(function()
-					if part and part.Parent then
-						part.CanCollide = data.CanCollide
-					end
-				end)
-			end
-			table.clear(RemoveObstaclesC_Store)
+			NoBarriersCrouch_Restore()
 			return
 		end
-		RemoveObstaclesC_Conn = task.spawn(function()
+		NoBarriersCrouch_Conn = task.spawn(function()
 			while Toggles.RemoveObstaclesC and Toggles.RemoveObstaclesC.Value do
+				NoBarriersCrouch_Scan += 1
 				local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 				if root then
 					local rooms = workspace:FindFirstChild("CurrentRooms")
-					local function checkPart(p)
-						if not p:IsA("BasePart") then return end
-						if (p.Position - root.Position).Magnitude > 120 then return end
-						-- Thuộc tính / tên gợi ý phải Crouch (C)
-						local n = string.lower(p.Name)
-						local needC = p:GetAttribute("RequiresCrouch")
-							or p:GetAttribute("Crouch")
-							or n:find("crouch")
-							or n:find("crawl")
-							or n:find("duct")
-							or n:find("vent")
-							or n:find("low")
-						-- Hitbox thấp (phải cúi)
-						local low = p.Size.Y > 0.5 and p.Size.Y < 3 and p.Size.X > 2
-						if not needC and not low then return end
-						if RemoveObstaclesC_Store[p] then return end
-						local vol = p.Size.X * p.Size.Y * p.Size.Z
-						RemoveObstaclesC_Store[p] = { CanCollide = p.CanCollide }
-						if vol >= 8 then
-							-- to: tắt va chạm
-							p.CanCollide = false
-						else
-							-- nhỏ: tắt + destroy
-							p.CanCollide = false
-							pcall(function() p:Destroy() end)
+					local list = {}
+					if rooms then
+						local rn = tonumber(LocalPlayer:GetAttribute("CurrentRoom"))
+						if rn then
+							for _, name in ipairs({ tostring(rn - 1), tostring(rn), tostring(rn + 1) }) do
+								local room = rooms:FindFirstChild(name)
+								if room then table.insert(list, room) end
+							end
+						end
+						if #list == 0 then
+							-- fallback: 2 room gần root nhất
+							local best = {}
+							for _, room in ipairs(rooms:GetChildren()) do
+								local ok, piv = pcall(function() return room:GetPivot().Position end)
+								if ok and piv then
+									table.insert(best, { room = room, d = (piv - root.Position).Magnitude })
+								end
+							end
+							table.sort(best, function(a, b) return a.d < b.d end)
+							for i = 1, math.min(2, #best) do
+								table.insert(list, best[i].room)
+							end
 						end
 					end
-					if rooms then
-						for _, d in ipairs(rooms:GetDescendants()) do
-							checkPart(d)
+
+					local function touch(p)
+						if NoBarriersCrouch_Store[p] ~= nil then return end
+						if (p.Position - root.Position).Magnitude > 80 then return end
+						if not NoBarriersIsCrouchBarrier(p) then return end
+						NoBarriersCrouch_Store[p] = p.CanCollide
+						p.CanCollide = false
+					end
+
+					for _, room in ipairs(list) do
+						for _, d in ipairs(room:GetDescendants()) do
+							if d:IsA("BasePart") then
+								touch(d)
+							end
 						end
 					end
 				end
-				task.wait(0.25)
+				task.wait(0.55)
 			end
 		end)
 	end,
 })
+
+task.defer(function()
+	task.wait(0.45)
+	pcall(function()
+		local t = Toggles.RemoveObstaclesC
+		if not t then return end
+		local lbl = t.TextLabel or (t.Object and t.Object:FindFirstChildWhichIsA("TextLabel", true))
+		if lbl then
+			lbl.TextSize = math.max(10, (lbl.TextSize or 14) - 2)
+			lbl.Text = "No Barriers Crouch"
+		end
+	end)
+end)
 -- Remove Giggle
 local RemoveGiggleConn = nil
 TargetBox:AddToggle("RemoveGiggle", {
